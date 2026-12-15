@@ -396,6 +396,65 @@ def ask(
         except Exception as exc:  # defensive: never crash the UI
             return finish(AskResult(False, question, "", mode, error=f"Workflow failed: {exc}"))
 
+        if (
+            not retry.ok
+            and semantic_context
+            and not clarification_selection
+            and retry.sql.strip().upper() != UNANSWERABLE
+        ):
+            # The semantic context is advisory. The small local model can be
+            # confused by it (for example swapping join aliases), so retry once
+            # without the extra context instead of failing the demo outright.
+            # A user-selected clarification is a hard constraint and is never
+            # bypassed by this fallback.
+            try:
+                baseline_retry = run_with_retry(
+                    schema,
+                    question,
+                    mode,
+                    model=model,
+                    config=config,
+                    generate_fn=generate_fn,
+                    execute_fn=execute_fn,
+                    check_fn=check_fn,
+                    max_retries=0,
+                    timeout_seconds=timeout_seconds,
+                    row_cap=row_cap,
+                    rows_per_table=rows_per_table,
+                    seed=seed,
+                    hint_sql=hint_sql,
+                    prompt_schema=schema,
+                    extra_context=None,
+                )
+            except Exception as exc:  # defensive: never crash the UI
+                return finish(
+                    AskResult(False, question, "", mode, error=f"Workflow failed: {exc}")
+                )
+
+            if baseline_retry.ok:
+                offset = retry.attempts
+                combined_history = list(retry.history) + [
+                    Attempt(
+                        attempt=offset + item.attempt,
+                        sql=item.sql,
+                        ok=item.ok,
+                        reason=item.reason,
+                        hallucinated_identifiers=list(item.hallucinated_identifiers),
+                        error=item.error,
+                        feedback_to_model=item.feedback_to_model,
+                    )
+                    for item in baseline_retry.history
+                ]
+                retry = replace(
+                    baseline_retry,
+                    attempts=retry.attempts + baseline_retry.attempts,
+                    history=combined_history,
+                )
+                semantic_warnings.append(
+                    "Semantic-guided generation failed; fell back to the baseline "
+                    "prompt and produced valid SQL."
+                )
+
         sql = retry.sql
         if sql.strip().upper() == UNANSWERABLE:
             return finish(

@@ -231,7 +231,7 @@ python eval\benchmark_quant.py `
 .\.venv-train\Scripts\python.exe -m pytest -q
 ```
 
-Expected: **201 passed**.
+Expected: **203 passed**.
 
 ---
 

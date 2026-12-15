@@ -211,6 +211,80 @@ def test_ask_auto_retry_forwards_semantic_context() -> None:
     assert contexts[0] is not None and "Dialect: SQLite." in contexts[0]
 
 
+def test_ask_falls_back_to_baseline_when_semantic_context_breaks_sql() -> None:
+    contexts: list[str | None] = []
+    invalid = (
+        "SELECT T2.name FROM suppliers AS T1 JOIN inv_detail AS T2 "
+        "ON T1.id = T2.supplier_id GROUP BY T1.id "
+        "ORDER BY SUM(T2.quantity * T2.unit_price) DESC LIMIT 1"
+    )
+
+    def generate(
+        schema: str,
+        question: str,
+        mode: str,
+        feedback: str | None = None,
+        extra_context: str | None = None,
+    ) -> str:
+        del schema, question, mode, feedback
+        contexts.append(extra_context)
+        return invalid if extra_context is not None else "SELECT name FROM suppliers"
+
+    result = ask(
+        "Which supplier has the highest total inventory value?",
+        SCHEMA,
+        metadata=_metadata(),
+        generate_fn=generate,
+        execute_fn=_execution,
+        auto_retry=True,
+        max_retries=0,
+    )
+
+    assert result.ok is True
+    assert result.sql == "SELECT name FROM suppliers"
+    assert result.attempts == 2
+    assert len(result.history) == 2
+    assert result.history[0].ok is False
+    assert result.history[1].ok is True
+    assert contexts[0] is not None
+    assert contexts[1] is None
+    assert any("fell back to the baseline prompt" in warning for warning in result.semantic_warnings)
+
+
+def test_ask_does_not_fallback_when_user_selected_clarification() -> None:
+    contexts: list[str | None] = []
+
+    def generate(
+        schema: str,
+        question: str,
+        mode: str,
+        feedback: str | None = None,
+        extra_context: str | None = None,
+    ) -> str:
+        del schema, question, mode, feedback
+        contexts.append(extra_context)
+        return (
+            "SELECT T2.name FROM suppliers AS T1 JOIN inv_detail AS T2 "
+            "ON T1.id = T2.supplier_id GROUP BY T1.id "
+            "ORDER BY SUM(T2.quantity * T2.unit_price) DESC LIMIT 1"
+        )
+
+    result = ask(
+        "Which is the best supplier?",
+        SCHEMA,
+        metadata=_metadata(),
+        clarification_selection="Highest total inventory value",
+        generate_fn=generate,
+        execute_fn=_execution,
+        auto_retry=True,
+        max_retries=0,
+    )
+
+    assert result.ok is False
+    assert len(contexts) == 1
+    assert contexts[0] is not None
+
+
 def test_ask_keeps_already_resolved_clarification_context() -> None:
     seen: list[str | None] = []
 
