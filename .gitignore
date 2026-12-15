@@ -5,6 +5,7 @@
 .venv/
 venv/
 env/
+/data science/
 
 # ---------------------------------------------------------------------------
 # Python caches / build artefacts
