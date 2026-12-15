@@ -357,7 +357,15 @@ def ask(
             config=linker_config,
             required_definitions=tuple(dict.fromkeys(selected_definitions)),
         )
-        semantic_context = build_semantic_context(linked_schema, metadata)
+        # Keep the advisory context compact. On CPU, every extra prompt token
+        # costs latency, and a long column-by-column block makes the small
+        # local model lose track of join aliases. The linked DDL still carries
+        # every table and column used for validation.
+        semantic_context = build_semantic_context(
+            linked_schema,
+            metadata,
+            max_chars=1200,
+        )
         clarification_contexts = [
             build_clarification_context(request, request.resolved_option)
             for request in clarification_result.requests

@@ -324,6 +324,25 @@ Open <http://localhost:7860>.
 
 ---
 
+## Performance notes
+
+The demo is **CPU-only** local inference. Measured on the development machine
+(12 logical cores, Q4_K_M, 8 threads):
+
+| Step | Approximate time |
+|---|---:|
+| Model load, once per process | ~1 s |
+| Warm baseline query | 1.5-2.5 s |
+| Query with compact semantic context | 5-8 s |
+| First request after startup (load + warm-up) | 10-15 s |
+
+The semantic context is capped at 1,200 characters before clarification text is
+added. A longer column-by-column context made the 1.5B model lose track of join
+aliases and retry unnecessarily. Generation is the bottleneck; the read-only
+sandbox and schema validation are sub-second.
+
+---
+
 ## Limitations
 
 - The recorded accuracy is measured on `sql-create-context`, a synthetic
