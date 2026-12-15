@@ -161,7 +161,7 @@ This repository is source-only. It does **not** contain:
 Windows PowerShell:
 
 ```powershell
-cd "C:\path\to\text2sql"
+cd "C:\path\to\querymind"
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\setup_env.ps1
 ```
@@ -169,7 +169,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 Linux / macOS / Kaggle:
 
 ```bash
-cd text2sql
+cd querymind
 bash setup_env.sh
 ```
 
@@ -337,7 +337,7 @@ This is an application-level sandbox, not OS or container isolation.
 ## Repository layout
 
 ```text
-text2sql/
+querymind/
 ├── app/streamlit_app.py       Streamlit UI
 ├── app_core/
 │   ├── prompts.py             shared system prompt, few-shot, CoT, parser
@@ -390,12 +390,12 @@ image; mount it or download it through `MODEL_REPO` + `MODEL_FILE`.
 Local Docker:
 
 ```powershell
-docker build -t text2sql-assistant .
+docker build -t querymind .
 docker run --rm -p 7860:7860 `
-  -v "C:\path\to\text2sql\out\gguf:/models" `
+  -v "C:\path\to\querymind\out\gguf:/models" `
   -e MODEL_PATH=/models/qwen2.5-coder-1.5b-sql-q4_k_m.gguf `
   -e N_THREADS=4 `
-  text2sql-assistant
+  querymind
 ```
 
 Open <http://localhost:7860>.
